@@ -118,6 +118,8 @@
         <service id="Torq\Shopware\Common\Twig\TwigExtensions" public="true">
             <argument type="service" id="category.repository"/>
             <argument type="service" id="Torq\Shopware\Common\Service\Filter\SearchCategoryFilterBuilder"/>
+            <argument type="service" id="router"/>
+            <argument type="service" id="logger"/>
             <tag name="twig.extension"/> <!--Required-->
         </service>
 
