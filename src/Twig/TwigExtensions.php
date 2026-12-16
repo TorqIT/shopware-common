@@ -2,6 +2,7 @@
 
 namespace Torq\Shopware\Common\Twig;
 
+use Psr\Log\LoggerInterface;
 use Shopware\Core\Content\Category\CategoryCollection;
 use Shopware\Core\Content\Category\CategoryEntity;
 use Shopware\Core\Framework\Context;
@@ -12,6 +13,8 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsAnyFilter;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Symfony\Component\Routing\Exception\ExceptionInterface as RoutingException;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Torq\Shopware\Common\Model\Filter\NestedLinkCategories;
 use Torq\Shopware\Common\Service\Filter\SearchCategoryFilterBuilder;
 use Twig\TwigFunction;
@@ -21,7 +24,9 @@ class TwigExtensions extends AbstractExtension
 {
     public function __construct(
         private EntityRepository $categoryRepository,
-        private SearchCategoryFilterBuilder $searchCategoryFilterBuilder)
+        private SearchCategoryFilterBuilder $searchCategoryFilterBuilder,
+        private UrlGeneratorInterface $urlGenerator,
+        private LoggerInterface $logger)
     {
     }
 
@@ -32,13 +37,55 @@ class TwigExtensions extends AbstractExtension
             new TwigFunction('getCategoryTree', [$this, 'getCategoryTree']),
             new TwigFunction('getNestedLinkCategories', [$this, 'getNestedLinkCategories']),
             new TwigFunction('getNestedLinkCategoriesForSearch', [$this, 'getNestedLinkCategoriesForSearch']),
-            new TwigFunction('randomUuid', [$this, 'randomUuid'])
+            new TwigFunction('randomUuid', [$this, 'randomUuid']),
+            new TwigFunction('getRoutePageletPath', [$this, 'getRoutePageletPath'])
         ];
     }
 
     public function randomUuid(): string
     {
         return Uuid::randomHex();
+    }
+
+    /**
+     * @param string $parameterText "name=value&name=value", where each value is literal text, not URL-encoded
+     * @return string|null null when the route doesn't exist or doesn't accept the parameters
+     */
+    public function getRoutePageletPath(string $routeName, string $parameterText): ?string
+    {
+        try {
+            return $this->urlGenerator->generate($routeName, $this->parseRouteParameters($parameterText));
+        } catch (RoutingException $e) {
+            $this->logger->warning('The route-pagelet CMS element cannot render the route "{route}".', [
+                'route' => $routeName,
+                'exception' => $e,
+            ]);
+
+            return null;
+        }
+    }
+
+    /**
+     * A name must start with a letter and contain only letters, digits and underscores. The routing component and
+     * Shopware use names that start with an underscore or contain a hyphen. A parameter without a value is left out,
+     * so that the route's own default applies.
+     *
+     * @return array<string, string>
+     */
+    private function parseRouteParameters(string $text): array
+    {
+        $parameters = [];
+
+        foreach (explode('&', $text) as $pair) {
+            [$name, $value] = explode('=', $pair, 2) + [1 => ''];
+            $name = trim($name);
+
+            if ($value !== '' && preg_match('/^[a-z][a-z0-9_]*$/iD', $name) === 1) {
+                $parameters[$name] = $value;
+            }
+        }
+
+        return $parameters;
     }
 
     /**
