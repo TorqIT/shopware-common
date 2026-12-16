@@ -1,15 +1,9 @@
 {% block element_route_pagelet %}
 
-    {% set rPath = path(element.config.routeName.value) %}
-    {% set rParams = element.config.routeParam.value %}
+    {% set rPath = getRoutePageletPath(element.config.routeName.value|default(''), element.config.routeParam.value|default('')) %}
 
-    {#  TODO - Validate and pass in params to the renderer
-        Problem - The params passed into render here never makle it to the subrequest - Breakpoint the ShopwareInlinefragmentRenderer class to see.
-    #}
-    {% if rParams %}
-        {{ render( rPath, {rParams: rParams} ) }}
-    {% else %}
+    {% if rPath %}
         {{ render( rPath ) }}
     {% endif %}
-    
+
 {% endblock %}
