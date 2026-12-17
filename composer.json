@@ -9,6 +9,11 @@
         "defuse/php-encryption": "^2.3",
         "symfony/http-kernel": "^7.1.1"
     },
+    "suggest": {
+        "dompdf/dompdf": "^3.0, for DownloadFile::downloadAsPdf()",
+        "openspout/openspout": "^4.0, for DownloadFile::downloadAsExcel()",
+        "symfony/dom-crawler": "With symfony/css-selector, for DownloadFile::downloadAsPdf() with a selector"
+    },
     "extra": {
         "shopware-plugin-class": "Torq\\Shopware\\Common\\TorqShopwareCommon",
         "label": {
