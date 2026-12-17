@@ -6,6 +6,7 @@ use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\Util\Hasher;
 use Symfony\Component\Routing\Annotation\Route;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
+use Shopware\Core\Checkout\Customer\CustomerException;
 use Shopware\Core\Framework\Validation\DataValidator;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Shopware\Core\Framework\Validation\Constraint\Uuid;
@@ -84,20 +85,20 @@ class ImitateEmployeeRoute extends AbstractImitateEmployeeRoute
 
         $this->imitateCustomerTokenGenerator->validate($token, $context->getSalesChannelId(), $customerId, $userId);
 
+        $employee = $this->getEmployeeOfActiveCustomer($employeeId, $customerId, $context);
+
+        if ($employee === null) {
+            throw CustomerException::customerNotFoundByIdException($customerId);
+        }
+
         if ($context->getCustomer()) {
             $newTokenResponse = $this->logoutRoute->logout($context, new RequestDataBag());
             $context = $this->salesChannelContextFactory->create($newTokenResponse->getToken(), $context->getSalesChannelId());
         }
 
-        $employee = $this->getCustomerByEmployeeIdLogin($employeeId, $context);
-
-        if ($employee === null) {
-            return new ContextTokenResponse($context->getToken());
-        }
-
         /** @var CustomerEntity $customer */
         $customer = $employee->getBusinessPartnerCustomer();
-        $context->setImitatingUserId($customer->getId());
+        $context->setImitatingUserId($userId);
 
         $b2bToken = $this->employeeCartRestorer->loadEmployeeToken($customer->getId(), $employee->getId(), $context);
         $context = $this->restorer->restoreByToken($b2bToken, $customer->getId(), $context);
@@ -115,13 +116,17 @@ class ImitateEmployeeRoute extends AbstractImitateEmployeeRoute
         return new ContextTokenResponse($newToken);
     }
 
-    private function getCustomerByEmployeeIdLogin(string $id, SalesChannelContext $context): ?EmployeeEntity
+    private function getEmployeeOfActiveCustomer(string $employeeId, string $customerId, SalesChannelContext $context): ?EmployeeEntity
     {
-        $criteria = new Criteria([$id]);
-        $criteria->addFilter(new MultiFilter(MultiFilter::CONNECTION_OR, [
-            new EqualsFilter('businessPartnerCustomer.boundSalesChannelId', $context->getSalesChannelId()),
-            new EqualsFilter('businessPartnerCustomer.boundSalesChannelId', null),
-        ]));
+        $criteria = new Criteria([$employeeId]);
+        $criteria->addFilter(
+            new EqualsFilter('businessPartnerCustomerId', $customerId),
+            new EqualsFilter('businessPartnerCustomer.active', true),
+            new MultiFilter(MultiFilter::CONNECTION_OR, [
+                new EqualsFilter('businessPartnerCustomer.boundSalesChannelId', $context->getSalesChannelId()),
+                new EqualsFilter('businessPartnerCustomer.boundSalesChannelId', null),
+            ]),
+        );
         $criteria->addAssociation('businessPartnerCustomer');
 
         /** @var EmployeeEntity|null $employee */
