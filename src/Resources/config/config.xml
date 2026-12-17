@@ -87,14 +87,14 @@
         <input-field type="bool">
             <name>restrictAdminByIP</name>
             <label>Restrict Admin by IP</label>
-            <helpText>Enabling this will block admin access other than for the IPs you list below. Be certain to add your own IP!</helpText>
+            <helpText>Blocks the administration and the Admin API, including API logins, for addresses not listed below. The storefront and Store API stay open. Be certain to add your own IP!</helpText>
             <defaultValue>false</defaultValue>
         </input-field>
 
         <input-field type="textarea">
             <name>restrictAdminIPList</name>
             <label>Permitted IP Addresses</label>
-            <helpText>Add one IP address per line</helpText>
+            <helpText>One IP address or range (such as 203.0.113.0/24) per line. Add the servers of every integration that uses the Admin API. While the list is empty, nothing is blocked.</helpText>
             <defaultValue></defaultValue>
         </input-field>
     </card>
