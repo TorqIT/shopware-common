@@ -30,6 +30,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\MultiFilter;
 use Shopware\Core\System\SalesChannel\Context\SalesChannelContextPersister;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Commercial\B2B\EmployeeManagement\Entity\Employee\EmployeeEntity;
+use Shopware\Commercial\B2B\EmployeeManagement\Entity\Employee\EmployeeStatus;
 use Shopware\Core\Framework\Validation\Exception\ConstraintViolationException;
 use Shopware\Commercial\B2B\EmployeeManagement\Domain\Login\EmployeeCartRestorer;
 use Shopware\Core\System\SalesChannel\Context\AbstractSalesChannelContextFactory;
@@ -85,7 +86,7 @@ class ImitateEmployeeRoute extends AbstractImitateEmployeeRoute
 
         $this->imitateCustomerTokenGenerator->validate($token, $context->getSalesChannelId(), $customerId, $userId);
 
-        $employee = $this->getEmployeeOfActiveCustomer($employeeId, $customerId, $context);
+        $employee = $this->getActiveEmployeeOfCustomer($employeeId, $customerId, $context);
 
         if ($employee === null) {
             throw CustomerException::customerNotFoundByIdException($customerId);
@@ -116,12 +117,14 @@ class ImitateEmployeeRoute extends AbstractImitateEmployeeRoute
         return new ContextTokenResponse($newToken);
     }
 
-    private function getEmployeeOfActiveCustomer(string $employeeId, string $customerId, SalesChannelContext $context): ?EmployeeEntity
+    private function getActiveEmployeeOfCustomer(string $employeeId, string $customerId, SalesChannelContext $context): ?EmployeeEntity
     {
         $criteria = new Criteria([$employeeId]);
         $criteria->addFilter(
             new EqualsFilter('businessPartnerCustomerId', $customerId),
+            new EqualsFilter('status', EmployeeStatus::ACTIVE->value),
             new EqualsFilter('businessPartnerCustomer.active', true),
+            new EqualsFilter('businessPartnerCustomer.guest', false),
             new MultiFilter(MultiFilter::CONNECTION_OR, [
                 new EqualsFilter('businessPartnerCustomer.boundSalesChannelId', $context->getSalesChannelId()),
                 new EqualsFilter('businessPartnerCustomer.boundSalesChannelId', null),
