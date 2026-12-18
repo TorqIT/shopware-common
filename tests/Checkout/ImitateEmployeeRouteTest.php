@@ -6,6 +6,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Shopware\Commercial\B2B\EmployeeManagement\Domain\Login\AbstractEmployeeCartTokenResolver;
 use Shopware\Commercial\B2B\EmployeeManagement\Entity\Employee\EmployeeEntity;
+use Shopware\Commercial\B2B\EmployeeManagement\Entity\Employee\EmployeeStatus;
 use Shopware\Core\Checkout\Customer\CustomerEntity;
 use Shopware\Core\Checkout\Customer\Exception\CustomerNotFoundByIdException;
 use Shopware\Core\Checkout\Customer\ImitateCustomerTokenGenerator;
@@ -48,15 +49,18 @@ class ImitateEmployeeRouteTest extends TestCase
     {
         $this->route([$this->employee()])->imitateEmployeeLogin($this->data(), $this->context());
 
-        $filters = [];
-        foreach ($this->employeeCriteria?->getFilters() ?? [] as $filter) {
-            if ($filter instanceof EqualsFilter) {
-                $filters[$filter->getField()] = $filter->getValue();
-            }
-        }
-
+        $filters = $this->employeeEqualsFilters();
         static::assertSame(self::CUSTOMER_ID, $filters['businessPartnerCustomerId'] ?? null);
         static::assertTrue($filters['businessPartnerCustomer.active'] ?? null);
+    }
+
+    public function testLooksUpOnlyAnActiveEmployeeOfANonGuestCompany(): void
+    {
+        $this->route([$this->employee()])->imitateEmployeeLogin($this->data(), $this->context());
+
+        $filters = $this->employeeEqualsFilters();
+        static::assertSame(EmployeeStatus::ACTIVE->value, $filters['status'] ?? null);
+        static::assertFalse($filters['businessPartnerCustomer.guest'] ?? null);
     }
 
     public function testRejectsAnEmployeeOutsideTheTokenCustomerWithoutLoggingOut(): void
@@ -76,6 +80,21 @@ class ImitateEmployeeRouteTest extends TestCase
         $context->expects(static::once())->method('setImitatingUserId')->with(self::USER_ID);
 
         $this->route([$this->employee()])->imitateEmployeeLogin($this->data(), $context);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function employeeEqualsFilters(): array
+    {
+        $filters = [];
+        foreach ($this->employeeCriteria?->getFilters() ?? [] as $filter) {
+            if ($filter instanceof EqualsFilter) {
+                $filters[$filter->getField()] = $filter->getValue();
+            }
+        }
+
+        return $filters;
     }
 
     /**
