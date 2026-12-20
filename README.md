@@ -53,6 +53,21 @@ To install the submodule and set up the container, follow these steps:
 
 
 
+### Restrict Admin by IP
+
+When **Restrict Admin by IP** is enabled in the plugin settings, requests from addresses that are not on the list get a 404 for:
+
+- the administration (`/admin`)
+- the Admin API (`/api/...`), including logins at `/api/oauth/token`, the sync API and the Admin API proxy
+
+The storefront and the Store API (`/store-api/...`) stay open, and so do Admin API routes that Shopware serves without a login, such as the health checks under `/api/_info/`, `/api/app-system/shop/verify` and payment webhooks.
+
+- List one IP address or CIDR range (such as `203.0.113.0/24`) per line. While the list is empty, nothing is blocked. An entry that is not an address or range (such as `203.0.113.7:443`) matches nothing.
+- Add the servers of everything that uses Admin API credentials: ERP or PIM syncs, middleware, apps and Shopware's own services. That includes the shop itself if any of its code calls its Admin API through the public hostname. Their requests are blocked otherwise.
+- The check uses the client address as Symfony resolves it. Behind a load balancer, ingress or CDN, set `trusted_proxies` (the `TRUSTED_PROXIES` variable) to the proxies in front of the shop, or every request appears to come from the proxy. Trust only those proxies: if the shop can be reached without going through them, trusting `REMOTE_ADDR` or a catch-all range lets a client choose its own address with `X-Forwarded-For`.
+- This is an application-level check. Where you can, also restrict `/admin` and `/api` at the ingress or firewall.
+- If you lock yourself out, turn the restriction off from the shop's console: `bin/console system:config:set TorqShopwareCommon.config.restrictAdminByIP false`.
+
 ### Encryption
 
 Presently we're using the `defuse/php-encryption` library for handling encryption, and our wrapper class is `TorqShopwareCommon/src/Security/Encryption/EncryptionHandler.php`.
