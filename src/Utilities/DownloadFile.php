@@ -1,60 +1,111 @@
-<?php
+<?php declare(strict_types=1);
 
 namespace Torq\Shopware\Common\Utilities;
 
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
-use Box\Spout\Writer\Common\Creator\WriterEntityFactory;
 
 class DownloadFile
 {
-    public static function downloadAsExcel(array $headers, array $data, string $filename): Response {
-        $writer = WriterEntityFactory::createXLSXWriter();
+    /**
+     * Needs openspout/openspout.
+     *
+     * @param list<mixed> $headers
+     * @param array<array-key, list<mixed>> $data
+     */
+    public static function downloadAsExcel(array $headers, array $data, string $filename): Response
+    {
         $tmpXLSX = tempnam(sys_get_temp_dir(), '_export_');
-        $writer->openToFile($tmpXLSX);
-        $writer->addRow(WriterEntityFactory::createRowFromArray($headers));
-        
-        foreach ($data as $row) {
-            $writer->addRow(WriterEntityFactory::createRowFromArray($row));
+        if ($tmpXLSX === false) {
+            throw new \RuntimeException('Could not create a temporary file for the Excel export.');
         }
 
-        $writer->close();       
+        try {
+            $writer = new Writer();
+            $writer->openToFile($tmpXLSX);
+            $writer->addRow(self::row($headers));
+            foreach ($data as $row) {
+                $writer->addRow(self::row($row));
+            }
+            $writer->close();
 
-        $content = file_get_contents($tmpXLSX); //fopen($tmpXLSX ?: '', 'w+');
-        $contentType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+            $content = (string) file_get_contents($tmpXLSX);
+        } finally {
+            unlink($tmpXLSX);
+        }
 
-        $response = new Response($content ?: null, 200, ['Content-Type' => $contentType,
-                                                        'Content-Disposition' => 'filename=' . $filename]);
-        $response->setLastModified((new \DateTimeImmutable()));
+        return self::download($content, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $filename);
+    }
 
-        unlink($tmpXLSX);
+    /**
+     * OpenSpout writes any string starting with "=" as a live formula, so user data like "=HYPERLINK(...)" would
+     * run when the file is opened. Strings are written as text instead.
+     *
+     * @param list<mixed> $values
+     */
+    private static function row(array $values): Row
+    {
+        return new Row(array_map(
+            static fn (mixed $value): Cell => \is_string($value) ? new StringCell($value, null) : Cell::fromValue($value),
+            $values,
+        ));
+    }
+
+    /**
+     * Needs dompdf/dompdf, and symfony/dom-crawler when $domRef is given.
+     *
+     * With $allowRemoteResources, Dompdf fetches every image, stylesheet and font URL in the HTML from the server.
+     * Turn it on only for HTML that holds no user-supplied markup.
+     */
+    public static function downloadAsPdf(
+        Response $response,
+        ?string $domRef = null,
+        string $filename = 'download',
+        bool $allowRemoteResources = false,
+        string $disposition = HeaderUtils::DISPOSITION_ATTACHMENT,
+    ): Response {
+        $html = (string) $response->getContent();
+        if ($domRef !== null && $domRef !== '') {
+            $html = (new Crawler($html))->filter($domRef)->first()->html();
+        }
+
+        $options = new Options();
+        $options->setIsRemoteEnabled($allowRemoteResources);
+
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($html);
+        $dompdf->render();
+
+        return self::download((string) $dompdf->output(), 'application/pdf', $filename . '.pdf', $disposition);
+    }
+
+    private static function download(
+        string $content,
+        string $contentType,
+        string $filename,
+        string $disposition = HeaderUtils::DISPOSITION_ATTACHMENT,
+    ): Response {
+        $response = new Response($content, Response::HTTP_OK, [
+            'Content-Type' => $contentType,
+            'Content-Disposition' => self::disposition($disposition, $filename),
+        ]);
+        $response->setLastModified(new \DateTimeImmutable());
 
         return $response;
     }
 
-    public static function downloadAsPdf($response, $domRef = null, $filename = 'download'): Response {
-        if($domRef == null)
-            $html = $response->getContent();
-        else
-            $html = (new Crawler($response->getContent()))->filter($domRef)->first()->html();
-        
-        $options = new Options();
-        $options->set('isRemoteEnabled', true);                      
-        
-        $dompdf = new Dompdf($options);
-        //$a4 = [0, 0, 595.28, 841.89];
-        //$dompdf->setPaper($a4, 'portrait');
-        
-        $dompdf->loadHtml($html);
-        $dompdf->render();            
+    private static function disposition(string $disposition, string $filename): string
+    {
+        $filename = preg_replace('/[\x00-\x1f\x7f\/\\\\%]/u', '_', $filename) ?? 'download';
+        $asciiFallback = preg_replace('/[^\x20-\x7e]/', '_', $filename) ?? 'download';
 
-        $content = $dompdf->output();
-        $contentType = 'application/pdf';
-        $response = new Response($content ?: null, 200, ['Content-Type' => $contentType,
-                                                        'Content-Disposition' => 'filename='. $filename . '.pdf']);
-        $response->setLastModified((new \DateTimeImmutable()));
-        return $response;
+        return HeaderUtils::makeDisposition($disposition, $filename, $asciiFallback);
     }
 }

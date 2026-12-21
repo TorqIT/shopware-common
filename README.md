@@ -9,6 +9,11 @@ This repository (plugin) provides a centralized location for commonly reused cod
 
 **Shopware 6.7.x** use branch v4.x
 
+## Requirements
+The plugin needs Shopware Commercial with B2B Employee Management.
+
+`Utilities\DownloadFile` needs the packages listed under `suggest` in `composer.json`. Require them in the shop that uses it.
+
 ---
 
 ## Adding a Submodule to an existing repository
