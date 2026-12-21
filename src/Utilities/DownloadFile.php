@@ -53,6 +53,7 @@ class DownloadFile
         ?string $domRef = null,
         string $filename = 'download',
         bool $allowRemoteResources = false,
+        string $disposition = HeaderUtils::DISPOSITION_ATTACHMENT,
     ): Response {
         $html = (string) $response->getContent();
         if ($domRef !== null && $domRef !== '') {
@@ -66,25 +67,29 @@ class DownloadFile
         $dompdf->loadHtml($html);
         $dompdf->render();
 
-        return self::download((string) $dompdf->output(), 'application/pdf', $filename . '.pdf');
+        return self::download((string) $dompdf->output(), 'application/pdf', $filename . '.pdf', $disposition);
     }
 
-    private static function download(string $content, string $contentType, string $filename): Response
-    {
+    private static function download(
+        string $content,
+        string $contentType,
+        string $filename,
+        string $disposition = HeaderUtils::DISPOSITION_ATTACHMENT,
+    ): Response {
         $response = new Response($content, Response::HTTP_OK, [
             'Content-Type' => $contentType,
-            'Content-Disposition' => self::attachment($filename),
+            'Content-Disposition' => self::disposition($disposition, $filename),
         ]);
         $response->setLastModified(new \DateTimeImmutable());
 
         return $response;
     }
 
-    private static function attachment(string $filename): string
+    private static function disposition(string $disposition, string $filename): string
     {
         $filename = preg_replace('/[\x00-\x1f\x7f\/\\\\%]/u', '_', $filename) ?? 'download';
         $asciiFallback = preg_replace('/[^\x20-\x7e]/', '_', $filename) ?? 'download';
 
-        return HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $filename, $asciiFallback);
+        return HeaderUtils::makeDisposition($disposition, $filename, $asciiFallback);
     }
 }
