@@ -8,6 +8,7 @@ use OpenSpout\Writer\XLSX\Writer;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\CssSelector\CssSelectorConverter;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response;
 use Torq\Shopware\Common\Utilities\DownloadFile;
 
@@ -32,6 +33,19 @@ class DownloadFileTest extends TestCase
         static::assertSame('attachment; filename=invoice.pdf', $response->headers->get('Content-Disposition'));
         static::assertSame('application/pdf', $response->headers->get('Content-Type'));
         static::assertStringStartsWith('%PDF-', (string) $response->getContent());
+    }
+
+    public function testDownloadsAPdfInline(): void
+    {
+        $this->requireClass(Dompdf::class, 'dompdf/dompdf');
+
+        $response = DownloadFile::downloadAsPdf(
+            new Response('<p>Invoice</p>'),
+            filename: 'invoice',
+            disposition: HeaderUtils::DISPOSITION_INLINE,
+        );
+
+        static::assertSame('inline; filename=invoice.pdf', $response->headers->get('Content-Disposition'));
     }
 
     public function testRendersOnlyTheSelectedElement(): void
