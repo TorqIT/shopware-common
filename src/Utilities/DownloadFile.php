@@ -4,6 +4,8 @@ namespace Torq\Shopware\Common\Utilities;
 
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\XLSX\Writer;
 use Symfony\Component\DomCrawler\Crawler;
@@ -28,9 +30,9 @@ class DownloadFile
         try {
             $writer = new Writer();
             $writer->openToFile($tmpXLSX);
-            $writer->addRow(Row::fromValues($headers));
+            $writer->addRow(self::row($headers));
             foreach ($data as $row) {
-                $writer->addRow(Row::fromValues($row));
+                $writer->addRow(self::row($row));
             }
             $writer->close();
 
@@ -40,6 +42,20 @@ class DownloadFile
         }
 
         return self::download($content, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $filename);
+    }
+
+    /**
+     * OpenSpout writes any string starting with "=" as a live formula, so user data like "=HYPERLINK(...)" would
+     * run when the file is opened. Strings are written as text instead.
+     *
+     * @param list<mixed> $values
+     */
+    private static function row(array $values): Row
+    {
+        return new Row(array_map(
+            static fn (mixed $value): Cell => \is_string($value) ? new StringCell($value, null) : Cell::fromValue($value),
+            $values,
+        ));
     }
 
     /**
