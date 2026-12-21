@@ -24,6 +24,17 @@ class DownloadFileTest extends TestCase
         static::assertSame([['Number', 'Name'], ['SW-1', 'Bolt'], ['SW-2', 'Nut']], $this->readRows((string) $response->getContent()));
     }
 
+    public function testWritesFormulaLikeStringsAsText(): void
+    {
+        $this->requireClass(Writer::class, 'openspout/openspout');
+
+        $response = DownloadFile::downloadAsExcel(['Name'], [['=HYPERLINK("http://example.invalid","click")'], ['=1+1']], 'products.xlsx');
+
+        $sheet = $this->readSheetXml((string) $response->getContent());
+        static::assertStringNotContainsString('<f>', $sheet);
+        static::assertStringContainsString('=1+1', $sheet);
+    }
+
     public function testDownloadsAPdfAttachment(): void
     {
         $this->requireClass(Dompdf::class, 'dompdf/dompdf');
@@ -76,6 +87,20 @@ class DownloadFileTest extends TestCase
         if (!class_exists($class)) {
             static::markTestSkipped(\sprintf('Needs %s.', $package));
         }
+    }
+
+    private function readSheetXml(string $xlsx): string
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'xlsx');
+        file_put_contents($path, $xlsx);
+
+        $zip = new \ZipArchive();
+        $zip->open($path);
+        $sheet = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        unlink($path);
+
+        return $sheet;
     }
 
     /**
