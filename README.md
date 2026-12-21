@@ -4,6 +4,13 @@ This repository (plugin) provides a centralized location for commonly reused cod
 
 ---
 
+## Requirements
+The plugin needs Shopware Commercial with B2B Employee Management.
+
+`Utilities\DownloadFile` needs the packages listed under `suggest` in `composer.json`. Require them in the shop that uses it.
+
+---
+
 ## Adding a Submodule to an existing repository
 Run the following command to create the shopwarecommon submodule in an existing Torq Showpare repo, then perform the steps in **Submodule Installation**.
 
