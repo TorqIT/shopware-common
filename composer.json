@@ -2,7 +2,7 @@
     "name": "torq/shopwarecommon",
     "description": "torq/shopwarecommon",
     "type": "shopware-platform-plugin",
-    "version": "3.9.0",
+    "version": "3.10.0",
     "license": "MIT",
     "require": {
         "shopware/core": "~6.6.10",
